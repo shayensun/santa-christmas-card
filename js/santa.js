@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CW, CD, OPEN, SEQ_END, stickerGeo, canvasTex, alphaAt, glowTexture } from './scene3d.js';
 import { getSticker } from './render2d.js';
 import { tagCanvas, bubbleCanvas, letterCanvas, mantle } from './santa-render.js';
+import { SP } from './art.js';
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const eio = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -15,7 +16,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const back = (t, c = 1.7) => 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-const SANTA = { x: -0.4, z: -0.06, w: 0.56 };
+const SANTA = { x: -0.4, z: -0.06, w: 0.6 };
 const STOCKINGS = ['stocking_r', 'stocking_g', 'stocking_b'];
 
 export class SantaStory {
@@ -151,16 +152,16 @@ export class SantaStory {
     sc.makePop('gifts', { x: 0.58, z: 0.16, w: 0.24, delay: 0.42 });
     const ch = this.chimney = sc.makePop('chimney', { x: 0.14, z: -0.08, w: 0.34, delay: 0.2 });
     const chTop = ch.userData.toLocal(100, 40).y;
-    const legs = sc.makePop('sp_hem', { x: 0.14, z: -0.11, w: 0.28, delay: 0.24 });
-    const L = this.layer(legs, 'sp_legL', { pivot: [70, 262] }), R = this.layer(legs, 'sp_legR', { pivot: [110, 262], z: 0.0012 });
+    const legs = sc.makePop('sp_hem', { x: 0.14, z: -0.11, w: 0.3, delay: 0.24 });
+    const L = this.layer(legs, 'sp_legL', { pivot: [66, 236] }), R = this.layer(legs, 'sp_legR', { pivot: [114, 236], z: 0.0012 });
     const lu = legs.userData;
-    lu.baseY = chTop - 0.06; lu.inner.position.y = lu.baseY;
+    lu.baseY = chTop - 0.02; lu.inner.position.y = lu.baseY;
     this.clip = new THREE.Plane();
     for (const m of [lu.front, L.userData.mesh, R.userData.mesh]) { m.material.clippingPlanes = [this.clip]; m.material.clipShadows = true; }
     this.legs = { pop: legs, L, R, sunk: 0, pull: 0, tugs: 0, gone: false, chTop, meshes: [lu.front, L.userData.mesh, R.userData.mesh] };
     this.onStage('roof');
   }
-  legsTop() { return this.worldOf(this.legs.pop.userData.inner, V(0, 0.42, 0)); }
+  legsTop() { return this.worldOf(this.legs.pop.userData.inner, V(0, 0.34, 0)); }
   chimneyTop() { return this.worldOf(this.chimney, V(0, this.legs ? this.legs.chTop + 0.03 : 0.36, 0)); }
   tickRoof(dt) {
     const Lg = this.legs; if (!Lg) return;
@@ -242,22 +243,22 @@ export class SantaStory {
   buildSanta() {
     const sc = this.scene;
     const g = sc.makePop('sp_body', { x: SANTA.x, z: SANTA.z, w: SANTA.w, delay: 0.25 });
-    const neck = g.userData.toLocal(130, 172);
+    const neck = g.userData.toLocal(...SP.neck);
     const head = new THREE.Group(); head.position.set(neck.x, neck.y, 0.002); g.userData.inner.add(head);
     const P = {};
-    P.armL = this.layer(g, 'sp_armL', { pivot: [88, 184], z: 0.0012 });
+    P.armL = this.layer(g, 'sp_armL', { pivot: SP.armL, z: 0.0012 });
     P.head = this.layer(g, 'sp_head', { parent: head, origin: neck, z: 0.0006 });
     P.eyesO = this.layer(g, 'sp_eyesO', { parent: head, origin: neck, z: 0.0012 });
     P.eyesC = this.layer(g, 'sp_eyesC', { parent: head, origin: neck, z: 0.0013 });
     P.blush = this.layer(g, 'sp_blush', { parent: head, origin: neck, z: 0.0014 });
-    P.beard = this.layer(g, 'sp_beard', { parent: head, origin: neck, pivot: [130, 132], z: 0.0020 });
-    P.mouth = this.layer(g, 'sp_mouth', { parent: head, origin: neck, pivot: [130, 158], z: 0.0026 });
+    P.beard = this.layer(g, 'sp_beard', { parent: head, origin: neck, pivot: SP.beard, z: 0.0020 });
+    P.mouth = this.layer(g, 'sp_mouth', { parent: head, origin: neck, pivot: SP.mouth, z: 0.0026 });
     P.stache = this.layer(g, 'sp_stache', { parent: head, origin: neck, z: 0.0032 });
-    const hat = new THREE.Group(); const hp = g.userData.toLocal(130, 96);
+    const hat = new THREE.Group(); const hp = g.userData.toLocal(...SP.hat);
     hat.position.set(hp.x - neck.x, hp.y - neck.y, 0.0040); head.add(hat);
     P.hat = this.layer(g, 'sp_hat', { parent: hat, origin: hp, z: 0 });
-    P.pompom = this.layer(g, 'sp_pompom', { parent: hat, origin: hp, pivot: [192, 56], z: 0.0006 });
-    P.armR = this.layer(g, 'sp_armR', { pivot: [172, 184], z: 0.0048 });
+    P.pompom = this.layer(g, 'sp_pompom', { parent: hat, origin: hp, pivot: SP.pompom, z: 0.0006 });
+    P.armR = this.layer(g, 'sp_armR', { pivot: SP.armR, z: 0.0048 });
     P.eyesC.visible = false; P.blush.visible = false; P.mouth.visible = false;
     this.santa = {
       g, head, hat, P, neck, hatHome: hat.position.clone(),
@@ -267,8 +268,8 @@ export class SantaStory {
     };
   }
   santaPoint(sx, sy) { const S = this.santa; return this.worldOf(S.g, S.g.userData.toLocal(sx, sy)); }
-  headTop() { return this.santaPoint(130, 20); }
-  mouthPoint() { return this.santaPoint(130, 160); }
+  headTop() { return this.santaPoint(...SP.headTop); }
+  mouthPoint() { return this.santaPoint(...SP.mouth); }
   tickSanta(dt) {
     const S = this.santa; if (!S) return;
     const t = this.t, P = S.P;
@@ -303,8 +304,8 @@ export class SantaStory {
     // pompom sways, hat may be off
     P.pompom.rotation.z = 0.2 * Math.sin(t * 2.7) + (this.drag?.kind === 'hat' ? 0.4 * Math.sin(t * 20) : 0);
     const ho = S.hatOff;
-    S.hat.position.set(S.hatHome.x + 0.26 * ho, S.hatHome.y + 0.2 * Math.sin(Math.PI * Math.min(1, ho)) * (ho < 1 ? 1 : 0) - 0.4 * ho * ho, S.hatHome.z + 0.05 * ho);
-    S.hat.rotation.z = -2.4 * ho;
+    S.hat.position.set(S.hatHome.x - 0.24 * ho, S.hatHome.y + 0.22 * Math.sin(Math.PI * Math.min(1, ho)) * (ho < 1 ? 1 : 0) - 0.5 * ho * ho, S.hatHome.z + 0.06 * ho);
+    S.hat.rotation.z = 2.2 * ho;
   }
 
   // ---------- gifts → stockings ----------
@@ -472,7 +473,7 @@ export class SantaStory {
     const env = getSticker('letter');
     const envM = this.extra(new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(env.cut, sc.renderer), transparent: true, depthTest: false })));
     envM.renderOrder = 27; envM.userData.ownMap = true;
-    const hand = this.santaPoint(30, 200);
+    const hand = this.santaPoint(...SP.hand);
     envM.position.copy(hand); envM.scale.set(0.001, 0.001, 1);
     this.say(sc.card_.env.to ? `Oh! This came for you, ${sc.card_.env.to}!` : 'Oh! This one is for you!', () => this.headTop(), { dur: 2.6 });
     this.sfx('pop');
@@ -515,9 +516,9 @@ export class SantaStory {
   nextPlayHint(delay = 5) {
     const S = this.santa; if (!S) return;
     const list = [
-      { from: () => this.santaPoint(208, 54) },
-      { from: () => this.santaPoint(130, 186), to: () => this.santaPoint(130, 186).add(V(0, -0.12, 0)) },
-      { from: () => this.santaPoint(150, 286) },
+      { from: () => this.santaPoint(...SP.pompomHit) },
+      { from: () => this.santaPoint(...SP.beardPull), to: () => this.santaPoint(...SP.beardPull).add(V(0, -0.12, 0)) },
+      { from: () => this.santaPoint(...SP.belly) },
     ];
     this.hint(list[(this.playHints++) % list.length], delay);
   }
@@ -533,7 +534,7 @@ export class SantaStory {
   }
   pokeBelly() {
     const S = this.santa; S.bellyV += 3.5; S.laughUntil = this.t + 1.2; S.pat = 1; this.sfx('hoho');
-    this.scene.burst('hearts', this.santaPoint(130, 250).add(V(0, 0, 0.05)), 6);
+    this.scene.burst('hearts', this.santaPoint(...SP.belly).add(V(0, 0, 0.05)), 6);
     this.say(['Ho ho ho!', 'Hee hee, my belly!', 'Ho ho… that jiggles!'][Math.floor(Math.random() * 3)], () => this.headTop(), { dur: 1.6 });
   }
   tickle() {
@@ -629,7 +630,7 @@ export class SantaStory {
     } else if (d.kind === 'hat') { if (!d.done) this.hatOff(); this.nextPlayHint(6); }
     else if (d.kind === 'tap') {
       const id = d.id;
-      if (id === 'sp_body') { const local = this.santa.g.worldToLocal(d.point.clone()); local.y > this.santa.g.userData.toLocal(0, 230).y ? this.tickle() : this.pokeBelly(); }
+      if (id === 'sp_body') { const local = this.santa.g.worldToLocal(d.point.clone()); local.y > this.santa.g.userData.toLocal(0, SP.tickleY).y ? this.tickle() : this.pokeBelly(); }
       else if (id === 'sp_armL' || id === 'sp_armR') this.waveHi();
       else if (id === 'sp_head') { if (this.santa.hatOff > 0.5) this.hatOff(); else this.tickle(); }
       this.nextPlayHint(6);
@@ -728,18 +729,18 @@ export class SantaStory {
     const S = this.santa;
     const poke = async (sx, sy, fn) => { const p = () => this.santaPoint(sx, sy).add(V(0, 0, 0.06)); await move(() => handAt().clone(), p, 0.5); await press(p); fn(); await this.wait(1.6); };
     if (!alive()) return; h.visible = true; this.placeHand(this.headTop().add(V(0.25, 0, 0.1)));
-    await poke(208, 54, () => this.hatOff());
-    await poke(130, 60, () => this.hatOff());
+    await poke(...SP.pompomHit, () => this.hatOff());
+    await poke(130, 40, () => this.hatOff());
     // beard pull
-    const b0 = () => this.santaPoint(130, 186).add(V(0, 0, 0.06));
+    const b0 = () => this.santaPoint(...SP.beardPull).add(V(0, 0, 0.06));
     await move(() => handAt().clone(), b0, 0.5);
     const bp = b0();
     this.drag = { kind: 'beard' };
     await this.tween(0.6, k => { this.placeHand(bp.clone().add(V(0, -0.12 * k, 0)), 1); S.beard = 1 + 0.6 * k; });
     this.drag = null; this.releaseBeard(); await this.wait(1.6);
-    await poke(150, 286, () => this.pokeBelly());
-    await poke(110, 110, () => this.tickle());
-    await poke(208, 230, () => this.waveHi());
+    await poke(...SP.belly, () => this.pokeBelly());
+    await poke(100, 100, () => this.tickle());
+    await poke(222, 244, () => this.waveHi());
     h.visible = false;
     this.auto = false;
     this.done = true;

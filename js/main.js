@@ -1,8 +1,10 @@
 // Entry: links with #c= open the viewer, otherwise the card maker
 import { decodeCard } from './data.js';
-import { iconURL } from './icons.js';
-{ const l = document.querySelector('link[rel=icon]'); if (l) l.href = iconURL('holiday'); }
-{ const bt = document.querySelector('#boot .boot-tree'); if (bt) bt.innerHTML = `<img src="${iconURL('holiday')}" alt="">`; }
+import { STICKERS, stickerSVG } from './stickers.js';
+import './art.js';
+{ const u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(stickerSVG('gift_red'));
+  const l = document.querySelector('link[rel=icon]'); if (l) l.href = u;
+  const bt = document.querySelector('#boot .boot-tree'); if (bt) bt.innerHTML = `<img src="${u}" alt="">`; void STICKERS; }
 
 async function boot() {
   const app = document.getElementById('app');

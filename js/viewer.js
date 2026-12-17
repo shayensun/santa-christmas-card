@@ -34,24 +34,17 @@ export function bindSceneInput(scene, el, { onStart, onContinue } = {}) {
 }
 
 // Pull-cord charms in the top-left corner of the page: pull (or tap) to switch music / lights / snow / sparkle
+// Round hand-drawn sticker buttons: tap to flip an effect on/off
 export function mountCharms(container, scene) {
-  const el = document.createElement('div'); el.className = 'charms';
-  const items = [['music', 'bell', 'Music'], ['lights', 'bulb', 'Lights'], ['snow', 'snowflake', 'Snow'], ['sparkle', 'star', 'Sparkle']];
-  el.innerHTML = items.map(([id, st, label], i) => `<div class="charm" data-fx="${id}" style="--len:${[34, 52, 42, 28][i]}px;--d:${i * 0.4}s">
-      <i class="cord"></i><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(stickerSVG(st))}" alt="${label}" draggable="false"><b>${label}</b></div>`).join('');
+  const el = document.createElement('div'); el.className = 'fxbtns';
+  const items = [['music', 'Music'], ['lights', 'Lights'], ['snow', 'Snow'], ['sparkle', 'Stars']];
+  const img = id => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(stickerSVG(id))}`;
+  el.innerHTML = items.map(([id, label], i) => `<button class="fxb" data-fx="${id}" style="--d:${i * 0.08}s" title="${label}">
+      <span class="flip"><img class="on" src="${img('ic_' + id)}" alt="" draggable="false"><img class="off" src="${img('ic_' + id + '_off')}" alt="" draggable="false"></span><b>${label}</b></button>`).join('');
   container.appendChild(el);
-  const sync = () => el.querySelectorAll('.charm').forEach(c => c.classList.toggle('off', !scene.fx[c.dataset.fx]));
-  el.querySelectorAll('.charm').forEach(c => {
-    let y0 = null, pulled = 0;
-    c.addEventListener('pointerdown', e => { e.stopPropagation(); y0 = e.clientY; pulled = 0; c.setPointerCapture(e.pointerId); c.classList.add('drag'); });
-    c.addEventListener('pointermove', e => { if (y0 == null) return; pulled = Math.max(0, Math.min(46, e.clientY - y0)); c.style.setProperty('--pull', pulled + 'px'); });
-    const up = () => {
-      if (y0 == null) return; y0 = null; c.classList.remove('drag'); c.style.setProperty('--pull', '0px');
-      c.classList.remove('boing'); void c.offsetWidth; c.classList.add('boing');
-      scene.toggleFx(c.dataset.fx); sync();
-    };
-    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', () => { y0 = null; c.classList.remove('drag'); c.style.setProperty('--pull', '0px'); });
-  });
+  const sync = () => el.querySelectorAll('.fxb').forEach(c => c.classList.toggle('isoff', !scene.fx[c.dataset.fx]));
+  el.addEventListener('pointerdown', e => e.stopPropagation());
+  el.querySelectorAll('.fxb').forEach(c => c.addEventListener('click', e => { e.stopPropagation(); scene.toggleFx(c.dataset.fx); sync(); }));
   const iv = setInterval(() => { el.classList.toggle('show', scene.isOpened); sync(); }, 250);
   return { el, sync, destroy: () => { clearInterval(iv); el.remove(); } };
 }
@@ -66,7 +59,7 @@ export function charmHandler() {
   };
 }
 // Paper sounds: the envelope opening, then the card opening
-export function bindPaperSounds(scene) { scene.onEnvelope = () => musicBox.sfx('envelope'); scene.onCardOpen = () => musicBox.sfx('cardOpen'); }
+export function bindPaperSounds(scene) { scene.onEnvelope = () => musicBox.sfx('untie'); scene.onCardOpen = () => musicBox.sfx('cardOpen'); }
 // When the card opens everything is on — start the music too
 export function autoFxHandler() { return () => musicBox.play('jingle'); }
 
@@ -80,7 +73,7 @@ export async function mountViewer(card) {
   root.innerHTML = `
     <div class="gl"><canvas></canvas></div>
     <div class="title-top">${card.env.to ? `A Christmas card for ${escapeHTML(card.env.to)}` : 'A Christmas card for you'}</div>
-    <div class="hint">Tap the wax seal to open ✉</div>
+    <div class="hint">Tap the bow to unwrap 🎁</div>
     <div class="bar" style="opacity:0;pointer-events:none">
       <button class="btn" data-act="replay">↺ Replay</button>
       <a class="btn primary" href="./">✏️ Make your own</a>
@@ -116,7 +109,7 @@ export async function mountViewer(card) {
     if (e.target.closest('[data-act=replay]')) {
       scene.resetSeq(); story.reset(); musicBox.stop();
       bar.style.opacity = 0; bar.style.pointerEvents = 'none';
-      hint.textContent = 'Tap the wax seal to open ✉'; hint.style.opacity = 1; title.style.opacity = 1;
+      hint.textContent = 'Tap the bow to unwrap 🎁'; hint.style.opacity = 1; title.style.opacity = 1;
     }
   });
   return { scene, story };

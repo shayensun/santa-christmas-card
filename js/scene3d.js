@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { PAGE_W, PAGE_H, PALETTES, SEAL_COLORS, ENV_COLORS } from './data.js';
 import { CHARMS, REACTIONS, ANIMS, STICKERS } from './stickers.js';
-import { renderCover, renderScene, renderBack } from './santa-render.js';
+import { renderCover, renderScene, renderBack, wrapCanvas, ribbonCanvas, bowCanvas, boxTagCanvas, renderNightBg, garlandCanvas } from './santa-render.js';
 import {
   makeCanvas, renderEnvFront, renderEnvLining, renderEnvFlap, renderSeal,
   renderSceneBg, getSticker, ENV_TEX_W, ENV_TEX_H, FLAP_RATIO, STAMP, renderStampTex, starPath2D, shapeOutline, fontCSS,
@@ -48,16 +48,17 @@ export const glowTexture = () => simpleTex((x) => {
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
 });
+// hand-drawn snow dot and a doodled star
 const flakeTexture = () => simpleTex((x) => {
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 30);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill();
+  x.fillStyle = 'rgba(251,245,234,0.95)'; x.beginPath();
+  for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI * 2, k = 22 + 4 * Math.sin(i * 2.7); i ? x.lineTo(32 + Math.cos(a) * k, 32 + Math.sin(a) * k) : x.moveTo(32 + Math.cos(a) * k, 32 + Math.sin(a) * k); }
+  x.fill();
+  for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(200,190,170,${Math.random() * 0.3})`; x.fillRect(10 + Math.random() * 44, 10 + Math.random() * 44, 2, 2); }
 }, 64, 64);
 export const sparkTexture = () => simpleTex((x) => {
-  const g = x.createRadialGradient(64, 64, 0, 64, 64, 40);
-  g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(1, 'rgba(255,220,140,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  x.fillStyle = 'rgba(255,248,214,1)'; starPath2D(x, 64, 64, 60, 9, 4, 0); x.fill();
+  x.fillStyle = '#f6e3a8'; starPath2D(x, 64, 66, 54, 24, 5, -Math.PI / 2); x.fill();
+  x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 4; x.setLineDash([7, 6]); starPath2D(x, 64, 66, 42, 19, 5, -Math.PI / 2); x.stroke();
+  for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(120,80,20,${Math.random() * 0.25})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 3); }
 });
 
 // Studio-like environment so gold foil catches different light from every angle
@@ -214,7 +215,7 @@ export class CardScene {
     if (opts.fx) Object.assign(this.fx, opts.fx);
 
     this.buildCard();
-    if (this.mode === 'viewer') this.buildEnvelope();
+    if (this.mode === 'viewer') this.buildGiftBox();
     this.buildLights();
     this.buildCharms();
     this.buildSnow();
@@ -310,10 +311,10 @@ export class CardScene {
       return { m, piv, toLocal };
     };
     const yB = (0.5 - 0.9) * CD;
-    const legs = [piece('sp_legL', 0.23, 0.015, yB + 0.215, 0.0015), piece('sp_legR', 0.23, 0.015, yB + 0.215, 0.0016)];
+    const legs = [piece('sp_legL', 0.24, 0.015, yB + 0.19, 0.0015), piece('sp_legR', 0.24, 0.015, yB + 0.19, 0.0016)];
     piece('chimney', 0.3, 0, yB, 0.003);
     legs.forEach((L, i) => {
-      const pv = L.toLocal(i ? 110 : 70, 262); const inner = L.m; inner.geometry.translate(-pv.x, -pv.y, 0); L.m.position.set(pv.x, pv.y, 0);
+      const pv = L.toLocal(i ? 114 : 66, 236); const inner = L.m; inner.geometry.translate(-pv.x, -pv.y, 0); L.m.position.set(pv.x, pv.y, 0);
       this.coverTicks.push(t => { inner.rotation.z = (i ? -1 : 1) * (0.12 + 0.16 * Math.sin(t * 9 + i * Math.PI)); });
     });
   }
@@ -352,54 +353,70 @@ export class CardScene {
     for (const ch of [...this.pops.children]) { this.pops.remove(ch); ch.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.dispose) o.material.dispose(); }); }
   }
 
-  buildEnvelope() {
-    const tx = this.textures; const env = this.env = new THREE.Group(); this.scene.add(env);
-    const lining = new THREE.Mesh(new THREE.PlaneGeometry(E_W, E_H), new THREE.MeshStandardMaterial({ map: tx.envLining, roughness: 0.9 }));
-    lining.position.z = -0.045; lining.castShadow = true; env.add(lining);
-    this.envBackMat = new THREE.MeshStandardMaterial({ color: 0xf4e3c6, roughness: 0.9 });
-    const backSide = new THREE.Mesh(new THREE.PlaneGeometry(E_W, E_H), this.envBackMat);
-    backSide.rotation.y = Math.PI; backSide.position.z = -0.047; env.add(backSide);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(E_W, E_H), new THREE.MeshStandardMaterial({ map: tx.envFront, alphaTest: 0.5, roughness: 0.9, side: THREE.DoubleSide }));
-    front.position.z = 0.04; front.castShadow = true; front.receiveShadow = true; env.add(front);
-    // gold-foil stamp as its own metal-and-paper surface
-    this.stampColor = makeCanvas((STAMP.w + 20) * 2, (STAMP.h + 20) * 2); this.stampMask = makeCanvas(this.stampColor.width, this.stampColor.height);
-    this.stampSurf = new FoilSurface(this.stampColor.width, this.stampColor.height);
-    const sw = (STAMP.w + 20) / ENV_TEX_W * E_W, sh = (STAMP.h + 20) / ENV_TEX_H * E_H;
-    this.stamp = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), this.stampSurf.material({ envMapIntensity: 2 }));
-    this.stamp.position.set((STAMP.x - 0.5) * E_W, (0.5 - STAMP.y) * E_H, 0.0412); this.stamp.rotation.z = -STAMP.rot;
-    env.add(this.stamp);
-
-    const flap = this.envFlap = new THREE.Group(); flap.position.set(0, E_H / 2, 0.046); env.add(flap);
-    const fg = new THREE.PlaneGeometry(E_W, FH); fg.translate(0, -FH / 2, 0);
-    const fo = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tx.flapOut, alphaTest: 0.5, roughness: 0.85 }));
-    fo.castShadow = true; fo.receiveShadow = true; flap.add(fo);
-    const fi = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: tx.flapIn, alphaTest: 0.5, roughness: 0.9 }));
-    fi.rotation.y = Math.PI; flap.add(fi);
-
-    const seal = this.seal = new THREE.Group(); seal.position.set(0, E_H / 2 - FH + 0.13, 0.058); env.add(seal);
-    const R = 0.15;
-    const sealMat = new THREE.MeshStandardMaterial({ map: tx.seal, bumpMap: tx.sealBump, bumpScale: 2.2, roughness: 0.32, metalness: 0.05, transparent: true });
-    tx.seal.repeat.set(1 / (2 * R * 1.2), 1 / (2 * R * 1.2)); tx.seal.offset.set(0.5, 0.5);
-    tx.sealBump.repeat.copy(tx.seal.repeat); tx.sealBump.offset.copy(tx.seal.offset);
-    const sideMat = new THREE.MeshStandardMaterial({ color: 0x9a2a26, roughness: 0.4, transparent: true });
-    this.sealMats = [sealMat, sideMat];
-    this.sealHalves = sealShapes(R).map(shape => {
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.014, bevelSegments: 4, curveSegments: 6 });
-      const m = new THREE.Mesh(geo, [sealMat, sideMat]); m.castShadow = true; seal.add(m);
-      return m;
-    });
+  // The gift box the card arrives in: wrapped box + lid, ribbons, a bow and a name tag.
+  buildGiftBox() {
+    const box = this.box = new THREE.Group(); this.scene.add(box);
+    const BW = CW + 0.14, BD = CD + 0.14, BH = 0.34, LH = 0.13;
+    this.boxDims = { BW, BD, BH, LH };
+    this.wrapMats = []; this.ribMats = [];
+    const wrapMat = (rx, ry) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.92, transparent: true }); m.userData.rep = [rx, ry]; this.wrapMats.push(m); return m; };
+    const ribMat = (len) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.7, transparent: true }); m.userData.rep = [1, len * 2]; this.ribMats.push(m); return m; };
+    this.boxMats = [];
+    const add = (geo, mat, parent, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; parent.add(m); this.boxMats.push(mat); return m; };
+    // body: four walls + floor, open at the top
+    const body = this.boxBody = new THREE.Group(); box.add(body);
+    const inner = new THREE.MeshStandardMaterial({ color: 0xe9dcc0, roughness: 0.95, transparent: true });
+    for (const [w, x, z, ry] of [[BW, 0, BD / 2, 0], [BW, 0, -BD / 2, Math.PI], [BD, BW / 2, 0, Math.PI / 2], [BD, -BW / 2, 0, -Math.PI / 2]]) {
+      const outer = add(new THREE.PlaneGeometry(w, BH), wrapMat(w * 1.6, BH * 1.6), body); outer.position.set(x, BH / 2, z); outer.rotation.y = ry;
+      const inn = add(new THREE.PlaneGeometry(w, BH), inner, body, false); inn.position.set(x * 0.999, BH / 2, z * 0.999); inn.rotation.y = ry + Math.PI;
+    }
+    const floor = add(new THREE.PlaneGeometry(BW, BD), inner, body, false); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.004;
+    // ribbons down the walls (they fall away when the bow is pulled)
+    const rw = 0.13, ribs = this.boxRibbons = new THREE.Group(); box.add(ribs);
+    for (const [x, z, ry] of [[0, BD / 2 + 0.002, 0], [0, -BD / 2 - 0.002, Math.PI], [BW / 2 + 0.002, 0, Math.PI / 2], [-BW / 2 - 0.002, 0, -Math.PI / 2]]) {
+      const m = add(new THREE.PlaneGeometry(rw, BH), ribMat(BH), ribs, false); m.position.set(x, BH / 2, z); m.rotation.y = ry;
+    }
+    // lid
+    const lid = this.lid = new THREE.Group(); lid.position.y = BH; box.add(lid);
+    const LW = BW + 0.05, LD = BD + 0.05;
+    const top = add(new THREE.PlaneGeometry(LW, LD), wrapMat(LW * 1.6, LD * 1.6), lid); top.rotation.x = -Math.PI / 2; top.position.y = LH;
+    for (const [w, x, z, ry] of [[LW, 0, LD / 2, 0], [LW, 0, -LD / 2, Math.PI], [LD, LW / 2, 0, Math.PI / 2], [LD, -LW / 2, 0, -Math.PI / 2]]) {
+      const m = add(new THREE.PlaneGeometry(w, LH), wrapMat(w * 1.6, LH * 1.6), lid); m.position.set(x, LH / 2, z); m.rotation.y = ry;
+      const r2 = add(new THREE.PlaneGeometry(rw, LH), ribMat(LH), ribs, false); r2.position.set(x * 1.002, BH + LH / 2, z * 1.002); r2.rotation.y = ry;
+      if (Math.abs(x) > 0) r2.position.x += Math.sign(x) * 0.001;
+    }
+    for (const [len, ry] of [[LD, 0], [LW, Math.PI / 2]]) {
+      const m = add(new THREE.PlaneGeometry(rw, len), ribMat(len), ribs, false); m.rotation.set(-Math.PI / 2, 0, ry); m.position.y = BH + LH + 0.003;
+    }
+    // bow + name tag (flat pieces facing the viewer)
+    this.bowMat = new THREE.MeshStandardMaterial({ roughness: 0.75, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+    const bow = this.bow = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62 * 340 / 512), this.bowMat);
+    bow.castShadow = true; bow.position.set(0, BH + LH + 0.17, 0.08); bow.rotation.x = -0.25; box.add(bow);
+    this.boxTagMat = new THREE.MeshStandardMaterial({ roughness: 0.9, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+    const tag = this.boxTag = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.26), this.boxTagMat);
+    tag.castShadow = true; tag.position.set(0.42, BH + LH + 0.02, LD / 2 + 0.04); tag.rotation.set(-0.5, 0, 0.18); box.add(tag);
+  }
+  updateGiftBox(card) {
+    const apply = (mats, canvas) => { for (const m of mats) {
+      if (m.map) m.map.dispose();
+      const tx = canvasTex(canvas, this.renderer); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(...m.userData.rep);
+      m.map = tx; m.needsUpdate = true;
+    } };
+    apply(this.wrapMats, wrapCanvas(card)); apply(this.ribMats, ribbonCanvas(card));
+    if (this.bowMat.map) this.bowMat.map.dispose(); this.bowMat.map = canvasTex(bowCanvas(card), this.renderer); this.bowMat.needsUpdate = true;
+    if (this.boxTagMat.map) this.boxTagMat.map.dispose(); this.boxTagMat.map = canvasTex(boxTagCanvas(card), this.renderer); this.boxTagMat.needsUpdate = true;
   }
 
   // Light strands: a swag along the top of the backdrop + two strands running
   // from the top corners of the backdrop down to the front corners of the base.
   buildLights() {
-    const cols = [0xff6b5e, 0xffd25e, 0x7fdc8f, 0x7fb8ff, 0xff9ed2];
+    const cols = [0xffe39a, 0xff7a64, 0xffe39a, 0x9cc4ff];
     const glow = glowTexture();
     const wireMat = new THREE.LineBasicMaterial({ color: 0x24452e });
     this.bulbs = [];
     const mkBulb = (parent, i) => {
       const color = new THREE.Color(cols[((i % cols.length) + cols.length) % cols.length]);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.017, 12, 10), new THREE.MeshBasicMaterial({ color }));
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 10), new THREE.MeshBasicMaterial({ color }));
       bulb.scale.y = 1.3;
       const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
       halo.scale.set(0.16, 0.16, 1);
@@ -408,8 +425,12 @@ export class CardScene {
     };
     const swag = this.swag = new THREE.Group(); this.flap.add(swag);
     this.swagWire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(91).fill(0).map(() => new THREE.Vector3())), wireMat);
-    swag.add(this.swagWire);
-    this.swagBulbs = new Array(14).fill(0).map((_, i) => mkBulb(swag, i));
+    this.swagWire.visible = false; swag.add(this.swagWire);
+    // a drawn pine garland along the same curve
+    const gTex = canvasTex(garlandCanvas(), this.renderer); gTex.wrapS = THREE.RepeatWrapping; gTex.repeat.set(2.2, 1);
+    this.garland = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 90, 1), new THREE.MeshStandardMaterial({ map: gTex, transparent: true, alphaTest: 0.35, roughness: 0.9, side: THREE.DoubleSide }));
+    this.garland.castShadow = true; this.garland.frustumCulled = false; swag.add(this.garland);
+    this.swagBulbs = new Array(12).fill(0).map((_, i) => mkBulb(swag, i));
     this.strandGroup = new THREE.Group(); this.card.add(this.strandGroup);
     this.strands = [-1, 1].map(side => {
       const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new Array(41).fill(0).map(() => new THREE.Vector3())), wireMat);
@@ -427,6 +448,7 @@ export class CardScene {
       pts.push(new THREE.Vector3(lerp(-xA, xA, u), y0 - sag * Math.sin(Math.PI * f), 0.012));
     }
     this.swagWire.geometry.setFromPoints(pts);
+    { const pos = this.garland.geometry.attributes.position, gh = 0.13; for (let i = 0; i <= 90; i++) { const p = pts[i]; pos.setXYZ(i, p.x, p.y + gh / 2, p.z + 0.004); pos.setXYZ(i + 91, p.x, p.y - gh / 2, p.z + 0.004); } pos.needsUpdate = true; this.garland.geometry.computeBoundingSphere(); }
     const curve = new THREE.CatmullRomCurve3(pts);
     this.swagBulbs.forEach((b, i) => {
       const p = curve.getPoint((i + 0.5) / this.swagBulbs.length);
@@ -490,7 +512,7 @@ export class CardScene {
       this.snowVel.push({ v: 0.12 + Math.random() * 0.2, ph: Math.random() * 6.28, a: 0.05 + Math.random() * 0.12 });
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: flakeTexture(), size: 0.045, transparent: true, depthWrite: false, opacity: 0 }));
+    this.snow = new THREE.Points(geo, new THREE.PointsMaterial({ map: flakeTexture(), size: 0.04, transparent: true, depthWrite: false, opacity: 0 }));
     this.scene.add(this.snow);
   }
 
@@ -499,7 +521,7 @@ export class CardScene {
     const tex = sparkTexture();
     const r = (a, b) => a + Math.random() * (b - a);
     for (let i = 0; i < 30; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0 }));
       const side = i % 2 ? 1 : -1;
       s.position.set(side * r(0.5, 1.3), r(-0.3, 1.55), r(-0.7, 0.7));
       s.userData = { base: r(0.05, 0.12), ph: r(0, 6.28), sp: r(1.5, 3.5) };
@@ -568,17 +590,7 @@ export class CardScene {
     this.renderAct(this.act || 'roof');
     renderBack(c.cardBack.getContext('2d'), card); this.surf.cardBack.update(c.cardBack, null);
     this.paperMat.color.set(PALETTES[card.pal].paper);
-    if (this.env) {
-      renderEnvFront(c.envFront.getContext('2d'), card);
-      renderEnvLining(c.envLining.getContext('2d'), card);
-      renderEnvFlap(c.flapOut.getContext('2d'), card, false);
-      renderEnvFlap(c.flapIn.getContext('2d'), card, true);
-      renderSeal(c.seal, c.sealBump, card);
-      for (const k of ['envFront', 'envLining', 'flapOut', 'flapIn', 'seal', 'sealBump']) t[k].needsUpdate = true;
-      this.sealMats[1].color.set(SEAL_COLORS[card.env.seal].c).multiplyScalar(0.85);
-      renderStampTex(this.stampColor, this.stampMask, card); this.stampSurf.update(this.stampColor, this.stampMask);
-      this.envBackMat.color.set(ENV_COLORS[card.env.color].c);
-    }
+    if (this.box) this.updateGiftBox(card);
     this.buildCoverDeco();
     this.refreshCharmTextures();
     this.drawBg();
@@ -598,7 +610,7 @@ export class CardScene {
     if (!this.card_) return;
     const a = this.aspect || 1, c = this.canvases.bg;
     c.width = a >= 1 ? 1024 : Math.round(1024 * a); c.height = a >= 1 ? Math.round(1024 / a) : 1024;
-    renderSceneBg(c.getContext('2d'), this.card_);
+    renderNightBg(c.getContext('2d'), this.card_);
     this.textures.bg.dispose(); this.textures.bg.needsUpdate = true;
   }
 
@@ -721,7 +733,7 @@ export class CardScene {
       }
     }
     this.swag.visible = theta > 1.0;
-    this.strandGroup.visible = theta > 1.3;
+    this.strandGroup.visible = false;
     if (this.strandGroup.visible) this.updateStrands();
   }
 
@@ -758,56 +770,58 @@ export class CardScene {
       Object.assign(this.fx, { music: true, lights: true, snow: true, sparkle: true });
       this.onAutoFx && this.onAutoFx();
     }
-    const pSeal = seg(s, 0, 0.9);
-    const pFlap = eio(seg(s, 0.3, 1.3));
-    const pSlide = eio(seg(s, 1.25, 2.45));
-    const pEnvOut = ein(seg(s, 2.3, 3.3));
-    const pFly = eio(seg(s, 2.45, 4.3));
+    const { BH, LH } = this.boxDims;
+    const pUntie = seg(s, 0, 0.7), pRib = seg(s, 0.12, 0.85);
+    const pLid = seg(s, 0.55, 1.6), pRise = eio(seg(s, 1.15, 2.4));
+    const pBoxOut = ein(seg(s, 2.2, 3.2)), pFly = eio(seg(s, 2.4, 4.3));
     const pOpen = seg(s, 4.3, 6.3);
-    const idleK = 1 - pSlide;
-    const bob = Math.sin(t * 1.6) * 0.025 * idleK;
-
-    const env = this.env;
-    env.visible = pEnvOut < 1;
-    env.position.set(0, ENV_Y + bob - 2.6 * pEnvOut, -0.4 * pEnvOut);
-    env.rotation.set(0, 0, Math.sin(t * 1.1) * 0.02 * idleK + 0.3 * pEnvOut);
-    const crack = clamp01((s - 0.04) / 0.62);
-    const pulse = s >= 0 && s < 0.04 ? 0.1 : 0;
-    const breathe = s < 0 ? Math.sin(t * 3) * 0.025 : 0;
-    this.seal.scale.setScalar(1 + pulse + breathe);
-    const [L, Rr] = this.sealHalves;
-    L.position.set(-0.3 * crack, 0.12 * crack - 1.6 * crack * crack, 0.25 * crack); L.rotation.set(0.6 * crack, -0.5 * crack, 1.2 * crack);
-    Rr.position.set(0.3 * crack, 0.12 * crack - 1.6 * crack * crack, 0.25 * crack); Rr.rotation.set(0.6 * crack, 0.5 * crack, -1.2 * crack);
-    for (const m of this.sealMats) m.opacity = 1 - clamp01((crack - 0.6) / 0.4);
-    this.seal.visible = crack < 1;
-    const a = Math.PI * pFlap;
-    this.envFlap.rotation.x = -a;
-    this.envFlap.position.z = a < Math.PI / 2 ? 0.046 : -0.03;
+    // waiting: the box wiggles now and then, as if something inside wants out
+    const box = this.box, idle = s < 0 ? 1 : 0;
+    const wig = idle * Math.max(0, Math.sin(t * 2.2)) ** 8;
+    box.visible = pBoxOut < 1;
+    box.position.set(0, -1.2 * pBoxOut + 0.03 * wig, -0.6 * pBoxOut);
+    box.rotation.set(-0.2 * pBoxOut, 0, 0.035 * Math.sin(t * 22) * wig);
+    for (const m of this.boxMats) m.opacity = 1 - clamp01(pBoxOut / 0.55);
+    // the bow unties and floats away, ribbons slip off
+    const bow = this.bow;
+    bow.visible = pUntie < 1;
+    bow.scale.set(1 - 0.7 * pUntie + 0.04 * Math.sin(t * 3) * idle, 1 - 0.5 * pUntie, 1);
+    bow.position.y = BH + LH + 0.17 + 0.5 * eout(pUntie); bow.rotation.z = 2.4 * pUntie; this.bowMat.opacity = 1 - pUntie;
+    this.boxRibbons.position.y = -0.25 * ein(pRib); this.boxRibbons.visible = pRib < 1;
+    this.boxRibbons.traverse(o => { if (o.material) o.material.opacity = Math.min(o.material.opacity, 1 - pRib); });
+    this.boxTag.visible = pRib < 1; this.boxTagMat.opacity = 1 - pRib;
+    this.boxTag.rotation.z = 0.18 + 0.12 * Math.sin(t * 1.7) * idle + 1.2 * ein(pRib); this.boxTag.position.y = BH + LH + 0.02 - 0.5 * ein(pRib);
+    // the lid pops off and tumbles away
+    const lid = this.lid, lp = eout(pLid);
+    lid.visible = pLid < 1;
+    lid.position.set(-0.9 * lp, BH + 1.3 * Math.sin(Math.PI * Math.min(1, pLid * 0.9)) + (pLid > 0 ? 0.02 : 0), -1.1 * lp);
+    lid.rotation.set(-1.3 * lp, 0.4 * lp, 0.7 * lp);
 
     const card = this.card;
-    const inY = ENV_Y - 0.09 + bob;
-    const outY = inY + 1.45 * pSlide;
-    card.position.set(0, lerp(outY, 0, pFly), Math.sin(Math.PI * pFly) * 0.35);
-    card.rotation.set(lerp(Math.PI / 2, 0, pFly), 0, Math.sin(Math.PI * pFly) * 0.12);
+    const inY = 0.06, upY = BH + 0.5;
+    const yRise = lerp(inY, upY, pRise);
+    card.position.set(0, lerp(yRise, 0, pFly), 0.25 * Math.sin(Math.PI * pFly));
+    card.rotation.set(0.35 * Math.sin(Math.PI * pRise) * (1 - pFly), 0.3 * Math.sin(Math.PI * pFly), 0.08 * Math.sin(Math.PI * pFly));
+    card.visible = s >= 0.7;
     const opened = seg(s, 6.3, 7.2);
     if (!this.dragging) { this.userYaw *= 0.985; this.userPitch = (this.userPitch || 0) * 0.985; }
     card.rotation.y = (this.userYaw + Math.sin(t * 0.55) * 0.06) * opened;
     card.rotation.x += (this.userPitch || 0) * opened;
     card.position.y += Math.sin(t * 0.9) * 0.008 * opened;
     if (this.holding) card.position.y += 0.025 * Math.abs(Math.sin(t * 3.2));
+    void idle;
     const theta = OPEN * (pOpen <= 0 ? 0 : (pOpen < 1 ? back(eio(pOpen) * 0.999 + 0.001, 0.5) : 1)) * (this.openK ?? 1);
     this.applyTheta(theta);
     this.charmShow = 0;
 
-    const tA = new THREE.Vector3(0, ENV_Y + 0.16 * pFlap + 0.4 * pSlide, 0);
+    const tA = new THREE.Vector3(0, 0.22 + 0.25 * pRise, 0.05);
     const tC = new THREE.Vector3(0, 0.44, -0.05);
-    const dA = new THREE.Vector3(0, 0.06, 1), dC = new THREE.Vector3(0, 0.42, 1);
+    const dA = new THREE.Vector3(0, 0.95 - 0.35 * pRise, 1), dC = new THREE.Vector3(0, 0.42, 1);
     const cf = eio(seg(s, 2.45, 4.3));
-    // once open, move in a little closer for the story
     const zin = eio(seg(s, 6.0, 7.4));
     tC.y -= 0.04 * zin; dC.y -= 0.08 * zin;
-    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.12, lerp(1.02, this.aspect < 0.8 ? 0.8 : 0.86, zin), cf), lerp(0.86 + 0.26 * pFlap + 0.3 * pSlide, lerp(1.06, 0.9, zin), cf));
-    this.ground.material.opacity = 0.32 * pFly;
+    this.frameCamera(tA.lerp(tC, cf), dA.lerp(dC, cf), lerp(1.2, lerp(1.02, this.aspect < 0.8 ? 0.8 : 0.86, zin), cf), lerp(0.95, lerp(1.06, 0.9, zin), cf));
+    this.ground.material.opacity = 0.3;
   }
 
   animateCharms(t, dt) {

@@ -1,4 +1,5 @@
 // 2D 绘制：页面背景、贴纸、文字、信封、封蜡纹理
+import './art.js';
 // 编辑器画布和 3D 贴图共用同一套绘制函数，保证所见即所得
 import { STICKERS, stickerSVG, foilMaskSVG, ANIMS } from './stickers.js';
 import { PALETTES, FONTS, PAGE_W, PAGE_H, ENV_COLORS, SEAL_COLORS } from './data.js';

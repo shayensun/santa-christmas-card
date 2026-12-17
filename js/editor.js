@@ -1,5 +1,5 @@
 // Card maker: one simple page. Left: fill in the card. Right: the real card, playable.
-import { defaultCard, normalizeCard, encodeCard, PALETTES, ENV_COLORS, SEAL_COLORS, EMBLEMS, GIFTS, MAX_GIFTS } from './data.js';
+import { defaultCard, normalizeCard, encodeCard, PALETTES, ENV_COLORS, SEAL_COLORS, GIFTS, MAX_GIFTS } from './data.js';
 import { stickerSVG } from './stickers.js';
 import { loadStickers } from './render2d.js';
 import { ensureFonts } from './santa-render.js';
@@ -20,13 +20,13 @@ export async function startEditor(app) {
   app.innerHTML = `
   <div class="sx">
     <header class="top">
-      <div class="brand">${icon('holiday', 'brand-ico')}<b>Santa's Stuck!</b><span class="tag-sub">a pop-up card you can play with</span></div>
+      <div class="brand"><img class="brand-ico" src="${svgURL('gift_red')}" alt=""><b>Santa's Stuck!</b><span class="tag-sub">a pop-up card you can play with</span></div>
       <button class="btn ghost small" data-act="new" title="Start a new card">↺ Start over</button>
     </header>
     <main class="sx-main">
       <aside class="panel sx-panel" id="panel"></aside>
       <section class="stage sx-stage">
-        <div class="v3d" id="v3d"><canvas></canvas><div class="v-hint" id="vhint">👆 Tap the wax seal to try your card</div>
+        <div class="v3d" id="v3d"><canvas></canvas><div class="v-hint" id="vhint">👆 Tap the gift box to try your card</div>
           <button class="btn small sx-restart" data-act="restart">↺ Restart preview</button></div>
       </section>
     </main>
@@ -48,7 +48,7 @@ export async function startEditor(app) {
     onContinue: () => $('#vhint').classList.add('gone'),
   });
   mountCharms($('#v3d'), scene);
-  const restart = () => { musicBox.stop(); scene.resetSeq(); story.reset(); const h = $('#vhint'); h.textContent = '👆 Tap the wax seal to try your card'; h.classList.remove('gone'); };
+  const restart = () => { musicBox.stop(); scene.resetSeq(); story.reset(); const h = $('#vhint'); h.textContent = '👆 Tap the gift box to try your card'; h.classList.remove('gone'); };
 
   let tm = null, giftKey = gk(card);
   const changed = () => {
@@ -87,19 +87,17 @@ export async function startEditor(app) {
         </div>
         ${card.gifts.length < MAX_GIFTS ? `<button class="btn small" data-act="addgift">＋ Add a gift</button>` : ''}
       </section>
-      <section class="sec"><h3><span class="num">4</span> Colors & envelope</h3>
-        <h4>Card colors</h4><div class="swatches">${Object.entries(PALETTES).map(([k, p]) => `<button class="sw ${k === card.pal ? 'on' : ''}" data-pal="${k}" title="${p.name}" style="background:linear-gradient(135deg,${p.main} 50%,${p.accent} 50%)"></button>`).join('')}</div>
-        <h4>Envelope</h4>${sw('envc', Object.entries(ENV_COLORS), e.color)}
-        <h4>Wax seal</h4>${sw('seal', Object.entries(SEAL_COLORS), e.seal)}
-        <div class="chips">${Object.entries(EMBLEMS).map(([k, v]) => `<button class="chip ${k === e.emblem ? 'on' : ''}" data-emb="${k}">${v}</button>`).join('')}</div>
-        <label class="field ${e.emblem === 'char' ? '' : 'hidden'}" id="chField"><span>Letter on the seal</span><input type="text" data-env="ch" maxlength="2" value="${attr(e.ch)}"></label>
+      <section class="sec"><h3><span class="num">4</span> Colors & gift box</h3>
+        <h4>Card colors</h4><div class="swatches">${Object.entries(PALETTES).map(([k, p]) => `<button class="sw ${k === card.pal ? 'on' : ''}" data-pal="${k}" title="${p.name}" style="background:linear-gradient(135deg,${p.main} 50%,${p.light} 50%)"></button>`).join('')}</div>
+        <h4>Wrapping paper</h4><div class="swatches">${Object.entries(ENV_COLORS).map(([k, v]) => `<button class="sw ${k === e.color ? 'on' : ''}" data-envc="${k}" title="${v.name}" style="background:radial-gradient(circle at 30% 30%,${v.p} 0 4px,transparent 5px),radial-gradient(circle at 70% 65%,${v.p} 0 3px,transparent 4px),${v.c}"></button>`).join('')}</div>
+        <h4>Ribbon</h4>${sw('seal', Object.entries(SEAL_COLORS), e.seal)}
       </section>
       <section class="sec send"><h3><span class="num">5</span> Send it</h3>
         <button class="btn primary wide" data-act="link">${icon('send', 'btn-ico')} Copy share link</button>
         <div class="linkbox hidden" id="linkbox"><input readonly id="linkInput"><a class="btn small" id="linkOpen" target="_blank" rel="noopener">Open</a></div>
         <div class="vid-row"><div class="chips" id="aspects"><button class="chip on" data-asp="portrait">9:16</button><button class="chip" data-asp="landscape">16:9</button></div>
           <button class="btn" data-act="video">${icon('video', 'btn-ico')} Export video</button></div>
-        <p class="note">The video plays the whole story by itself: the envelope, pulling Santa down the chimney, the gifts, the snacks and your letter.</p>
+        <p class="note">The video plays the whole story by itself: unwrapping the gift box, pulling Santa down the chimney, the gifts, the snacks and your letter.</p>
         <a class="btn kofi wide" href="${KOFI}" target="_blank" rel="noopener">☕ Buy me a coffee</a>
       </section>`;
   }
@@ -122,7 +120,6 @@ export async function startEditor(app) {
     else if (d.pal) { card.pal = d.pal; mark(b); changed(); }
     else if (d.envc) { card.env.color = d.envc; mark(b); changed(); }
     else if (d.seal) { card.env.seal = d.seal; mark(b); changed(); }
-    else if (d.emb) { card.env.emblem = d.emb; mark(b); $('#chField').classList.toggle('hidden', d.emb !== 'char'); changed(); }
     else if (d.asp) { P.querySelectorAll('[data-asp]').forEach(x => x.classList.toggle('on', x === b)); }
     else if (d.act === 'link') shareLink();
     else if (d.act === 'video') exportVideo(P.querySelector('[data-asp].on')?.dataset.asp || 'portrait');

@@ -142,6 +142,12 @@ export class MusicBox {
   sfx(kind) {
     const ctx = this.ensure(); if (!ctx) return;
     const t = ctx.currentTime + 0.01;
+    if (kind === 'untie') {
+      this.noise(t, 0.45, { f0: 700, f1: 2600, q: 0.9, vol: 0.2, attack: 0.05, flutter: 3 });
+      this.boingAt(t + 0.55, 260, 720, 0.22, 0.2); this.thump(t + 0.55, 140, 0.2, 0.14);
+      [1319, 1568, 1976, 2637].forEach((f, i) => this.tone(f, t + 1.2 + i * 0.09, 0.5, 0.06, false));
+      return;
+    }
     if (kind === 'envelope') {
       // the wax seal snaps like a dry twig: sharp click, woody "tock", a few splinters
       const c = t + 0.03;
