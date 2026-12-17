@@ -1,0 +1,15 @@
+{
+  "name": "santa-card",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Santa's Stuck! An interactive pop-up Christmas card",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "update-three": "npm i three@latest && cp node_modules/three/build/three.module.js node_modules/three/build/three.core.js vendor/"
+  },
+  "devDependencies": {
+    "three": "^0.187.0"
+  },
+  "license": "MIT"
+}
