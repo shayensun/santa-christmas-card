@@ -187,7 +187,11 @@ export async function startEditor(app) {
     document.body.appendChild(bg);
     bg.addEventListener('click', async e => {
       const a = e.target.closest('[data-m]')?.dataset.m; if (!a) return; bg.remove();
-      if (a === 'ok') { card = defaultCard(); save(); render(); await scene.setCard(card); giftKey = gk(card); restart(); }
+      if (a === 'ok') {
+        card = defaultCard(); save(); render(); await scene.setCard(card); giftKey = gk(card); restart();
+        P.scrollTop = 0; P.querySelector('[data-env=to]').focus();
+        toast('✨ A fresh card — start with who it\'s for!');
+      }
     });
   }
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 120))));

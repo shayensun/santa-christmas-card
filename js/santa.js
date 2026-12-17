@@ -51,6 +51,7 @@ export class SantaStory {
     for (const b of this.bubbles) { b.sprite.parent && b.sprite.parent.remove(b.sprite); b.sprite.material.map.dispose(); b.sprite.material.dispose(); }
     this.bubbles = [];
     if (this.hand) this.hand.visible = false;
+    this.hintG = null;
     if (sc.pops) sc.clearPops();
   }
   extra(o, parent) { (parent || this.scene.scene).add(o); this.extras.push(o); return o; }
@@ -161,7 +162,7 @@ export class SantaStory {
     this.legs = { pop: legs, L, R, sunk: 0, pull: 0, tugs: 0, gone: false, chTop, meshes: [lu.front, L.userData.mesh, R.userData.mesh] };
     this.onStage('roof');
   }
-  legsTop() { return this.worldOf(this.legs.pop.userData.inner, V(0, 0.34, 0)); }
+  legsTop() { return this.legs ? this.worldOf(this.legs.pop.userData.inner, V(0, 0.34, 0)) : V(0.14, 0.6, 0); }
   chimneyTop() { return this.worldOf(this.chimney, V(0, this.legs ? this.legs.chTop + 0.03 : 0.36, 0)); }
   tickRoof(dt) {
     const Lg = this.legs; if (!Lg) return;
@@ -204,10 +205,14 @@ export class SantaStory {
   // ======================= page turn =======================
   async turnPage(build) {
     const sc = this.scene;
+    // close the card all the way, then open it again on the next scene
     this.sfx('whoosh');
-    await this.tween(0.6, k => { sc.openK = lerp(1, 0.12, k); });
+    await this.tween(0.8, k => { sc.openK = lerp(1, 0, k); }, x => x * x * (3 - 2 * x));
+    sc.openK = 0;
     build();
-    await this.tween(1.1, k => { sc.openK = lerp(0.12, 1, k); });
+    await this.wait(0.45);
+    this.sfx('cardOpen');
+    await this.tween(1.5, k => { sc.openK = k < 1 ? back(k, 0.9) : 1; }, x => 1 - Math.pow(1 - x, 2));
     sc.openK = 1;
   }
 
