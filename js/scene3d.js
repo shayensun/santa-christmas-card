@@ -74,32 +74,22 @@ function envCanvas() {
   return c;
 }
 // Paper that keeps its exact printed colour (emissive) + gold foil that is real metal (reflects the environment)
+// Paper surface. This card has no gold foil, so it is just the printed colour shown at its exact value
+// (emissive, unaffected by the lights). No extra canvases: phones have little canvas memory.
 export class FoilSurface {
   constructor(w, h) {
-    this.base = makeCanvas(w, h); this.emis = makeCanvas(w, h); this.mr = makeCanvas(w, h); this.tmp = makeCanvas(w, h);
-    this.tBase = new THREE.CanvasTexture(this.base); this.tBase.colorSpace = THREE.SRGBColorSpace;
-    this.tEmis = new THREE.CanvasTexture(this.emis); this.tEmis.colorSpace = THREE.SRGBColorSpace;
-    this.tMr = new THREE.CanvasTexture(this.mr);
-    for (const tx of [this.tBase, this.tEmis, this.tMr]) tx.anisotropy = 8;
+    this.tex = new THREE.CanvasTexture(makeCanvas(2, 2)); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+    this.tBase = this.tEmis = this.tex;
   }
-  update(color, mask) {
-    const { width: w, height: h } = this.base;
-    const tc = this.tmp.getContext('2d'); tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, w, h);
-    tc.drawImage(color, 0, 0, w, h); tc.globalCompositeOperation = 'destination-in'; if (mask) tc.drawImage(mask, 0, 0, w, h); else tc.clearRect(0, 0, w, h);
-    const bc = this.base.getContext('2d'); bc.globalCompositeOperation = 'source-over'; bc.clearRect(0, 0, w, h);
-    bc.drawImage(color, 0, 0, w, h); bc.globalCompositeOperation = 'source-atop'; bc.fillStyle = '#000'; bc.fillRect(0, 0, w, h);
-    bc.globalCompositeOperation = 'source-over'; bc.drawImage(this.tmp, 0, 0);
-    const ec = this.emis.getContext('2d'); ec.globalCompositeOperation = 'source-over'; ec.clearRect(0, 0, w, h);
-    ec.drawImage(color, 0, 0, w, h); if (mask) { ec.globalCompositeOperation = 'destination-out'; ec.drawImage(mask, 0, 0, w, h); }
-    const mc = this.mr.getContext('2d'); mc.globalCompositeOperation = 'source-over'; mc.fillStyle = 'rgb(0,255,0)'; mc.fillRect(0, 0, w, h);
-    if (mask) { tc.globalCompositeOperation = 'source-over'; tc.clearRect(0, 0, w, h); tc.drawImage(mask, 0, 0, w, h); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = 'rgb(0,58,255)'; tc.fillRect(0, 0, w, h); mc.drawImage(this.tmp, 0, 0); }
-    this.tBase.needsUpdate = this.tEmis.needsUpdate = this.tMr.needsUpdate = true;
+  update(color) {
+    if (this.tex.image !== color) { this.tex.dispose(); this.tex.image = color; }
+    this.tex.needsUpdate = true;
     return this;
   }
   material(extra = {}) {
     return new THREE.MeshStandardMaterial(Object.assign({
-      map: this.tBase, emissiveMap: this.tEmis, emissive: 0xffffff, emissiveIntensity: 1,
-      metalnessMap: this.tMr, roughnessMap: this.tMr, metalness: 1, roughness: 1, alphaTest: 0.5, envMapIntensity: 1.5,
+      map: this.tex, color: 0x000000, emissiveMap: this.tex, emissive: 0xffffff, emissiveIntensity: 1,
+      metalness: 0, roughness: 1, alphaTest: 0.5,
     }, extra));
   }
 }
@@ -196,9 +186,9 @@ export class CardScene {
     this.textures = {};
     this.canvases = {
       cover: makeCanvas(PAGE_W, PAGE_H), back: makeCanvas(PAGE_W, PAGE_H), floor: makeCanvas(PAGE_W, PAGE_H),
-      cardBack: makeCanvas(800, 600), envFront: makeCanvas(ENV_TEX_W, ENV_TEX_H), envLining: makeCanvas(900, 680),
-      flapOut: makeCanvas(ENV_TEX_W, Math.round(ENV_TEX_H * FLAP_RATIO)), flapIn: makeCanvas(ENV_TEX_W, Math.round(ENV_TEX_H * FLAP_RATIO)),
-      seal: makeCanvas(512, 512), sealBump: makeCanvas(512, 512), bg: makeCanvas(1024, 1024),
+      cardBack: makeCanvas(800, 600), bg: makeCanvas(1024, 1024),
+      // envelope leftovers from the first card: unused here, kept tiny
+      envFront: makeCanvas(4, 4), envLining: makeCanvas(4, 4), flapOut: makeCanvas(4, 4), flapIn: makeCanvas(4, 4), seal: makeCanvas(4, 4), sealBump: makeCanvas(4, 4),
     };
     for (const k in this.canvases) this.textures[k] = canvasTex(this.canvases[k], r);
     this.textures.sealBump.colorSpace = THREE.NoColorSpace;
@@ -206,7 +196,7 @@ export class CardScene {
     { const pm = new THREE.PMREMGenerator(r); const et = new THREE.CanvasTexture(envCanvas()); et.mapping = THREE.EquirectangularReflectionMapping; et.colorSpace = THREE.SRGBColorSpace;
       this.envTex = pm.fromEquirectangular(et).texture; et.dispose(); pm.dispose(); sc.environment = this.envTex; }
     this.surf = {}; this.masks = {};
-    for (const k of ['cover', 'back', 'floor']) { this.surf[k] = new FoilSurface(PAGE_W, PAGE_H); this.masks[k] = makeCanvas(PAGE_W, PAGE_H); }
+    for (const k of ['cover', 'back', 'floor']) { this.surf[k] = new FoilSurface(PAGE_W, PAGE_H); this.masks[k] = makeCanvas(4, 4); }
     this.surf.cardBack = new FoilSurface(800, 600);
 
     // effect state (pulled on/off by charms)

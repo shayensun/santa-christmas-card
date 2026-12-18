@@ -58,9 +58,10 @@ const svgSrc = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s
 // One printable layer of a sticker: die-cut art (white border), paper back, and a gold-foil mask
 export async function buildLayer(id, svg, withBorder = true) {
   const st = STICKERS[id]; if (st.noborder) withBorder = false;
-  const [img, mimg] = await Promise.all([loadImg(svgSrc(svg)), loadImg(svgSrc(foilMaskSVG(svg)))]);
+  // phones have a tight canvas-memory budget: keep layers small and skip the foil mask (this card has no foil)
+  const img = await loadImg(svgSrc(svg)), mimg = null;
   if (!img) return null;
-  const cw = 520, k = cw / st.w, ch = st.h * k, b = Math.round(cw * BORDER);
+  const cw = st.res || (SMALL_SCREEN ? 340 : 420), k = cw / st.w, ch = Math.round(st.h * k), b = withBorder ? Math.round(cw * BORDER) : 2;
   const sil = makeCanvas(cw, ch); const sc = sil.getContext('2d');
   sc.drawImage(img, 0, 0, cw, ch);
   { // binary silhouette: soft glows don't get a white border
@@ -80,8 +81,7 @@ export async function buildLayer(id, svg, withBorder = true) {
   }
   const back = makeCanvas(white.width, white.height); const bc = back.getContext('2d');
   bc.drawImage(white, 0, 0); bc.globalCompositeOperation = 'source-in'; bc.fillStyle = '#f3ece0'; bc.fillRect(0, 0, back.width, back.height);
-  // foil mask → alpha (white = foil)
-  const mask = makeCanvas(white.width, white.height);
+  const mask = null;
   if (mimg) {
     const mc = mask.getContext('2d'); mc.drawImage(mimg, b, b, cw, ch);
     const d0 = mc.getImageData(0, 0, mask.width, mask.height), d = d0.data;
@@ -90,17 +90,20 @@ export async function buildLayer(id, svg, withBorder = true) {
   }
   return { img, cut, back, mask, cw, ch, b, ratio: st.h / st.w, sw: st.w };
 }
+// Only the art this card actually uses (building every sticker runs phones out of canvas memory)
+export const USED_STICKERS = ['sp_body', 'sp_armL', 'sp_head', 'sp_eyesO', 'sp_eyesC', 'sp_blush', 'sp_beard', 'sp_mouth', 'sp_stache', 'sp_hat', 'sp_pompom', 'sp_armR',
+  'sp_legL', 'sp_legR', 'sp_hem', 'chimney', 'sleigh', 'reindeer', 'gifts', 'gift_red', 'gift_green', 'gift_blue', 'gift_pink', 'gift_gold',
+  'stocking_r', 'stocking_g', 'stocking_b', 'table', 'cookie0', 'cookie1', 'cookie2', 'milk', 'sack', 'tree', 'fireplace', 'window', 'letter', 'moon', 'hand'];
+const SMALL_SCREEN = typeof window !== 'undefined' && Math.min(screen.width, screen.height) < 600;
 export function loadStickers() {
   if (loadStickers.p) return loadStickers.p;
-  return (loadStickers.p = Promise.all(Object.keys(STICKERS).map(async id => {
-    const full = await buildLayer(id, stickerSVG(id)); if (!full) return;
-    const an = ANIMS[id];
-    if (an && an.parts) {
-      full.base = await buildLayer(id, stickerSVG(id, 'base'));
-      full.parts = await Promise.all(an.parts.map(async p => Object.assign(await buildLayer(id, stickerSVG(id, p.svg)), { cfg: p })));
+  // a few at a time, so a phone never holds many half-built canvases at once
+  return (loadStickers.p = (async () => {
+    const ids = USED_STICKERS.filter(id => STICKERS[id]);
+    for (let i = 0; i < ids.length; i += 4) {
+      await Promise.all(ids.slice(i, i + 4).map(async id => { const full = await buildLayer(id, stickerSVG(id)); if (full) stickerCache[id] = full; }));
     }
-    stickerCache[id] = full;
-  })));
+  })());
 }
 export function getSticker(id) { return stickerCache[id]; }
 

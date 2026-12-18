@@ -224,3 +224,5 @@ for (const [k, fn] of Object.entries(icons)) {
   STICKERS['ic_' + k] = ART(120, 120, badge(C.cream, fn(k === 'sparkle' ? C.gold : k === 'snow' ? C.blue : C.red)));
   STICKERS['ic_' + k + '_off'] = ART(120, 120, badge('#d9d2c4', fn('#9a9288')) + `<path d="M24 96 L96 24" stroke="#9a9288" stroke-width="6" stroke-linecap="round"/>`);
 }
+
+for (const id of ['fireplace', 'window']) STICKERS[id].res = 620;
